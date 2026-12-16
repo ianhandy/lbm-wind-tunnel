@@ -1,144 +1,119 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Wind Tunnel — Lattice Boltzmann Fluid Dynamics</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wind Tunnel</title>
+  <meta name="description" content="Air splits around an obstacle and rejoins behind it. Change the shape or draw your own to see where the wake starts to curl.">
+  <link rel="icon" href="site/mark.svg">
+  <link rel="stylesheet" href="site/effects.css">
+  <link rel="stylesheet" href="site/studio.css">
   <link rel="stylesheet" href="style.css">
+  <script defer src="site/effects.js"></script>
+  <script defer src="site/studio.js"></script>
+  <script defer src="app.js"></script>
 </head>
 <body>
-  <header>
-    <h1>Wind Tunnel <span class="subtitle">Lattice Boltzmann Fluid Dynamics</span></h1>
-  </header>
-
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+    <symbol id="external" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+    <symbol id="chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="restart" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/></symbol>
+    <symbol id="sliders" viewBox="0 0 24 24"><path d="M3 7h5m4 0h9M3 17h10m4 0h4M8 4v6h4V4ZM13 14v6h4v-6Z"/></symbol>
+    <symbol id="enlarge" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></symbol>
+    <symbol id="shrink" viewBox="0 0 24 24"><path d="M9 3v6H3m18 0h-6V3M3 15h6v6m6 0v-6h6"/></symbol>
+    <symbol id="pause-icon" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+    <symbol id="play-icon" viewBox="0 0 24 24"><path d="M6 4 20 12 6 20Z"/></symbol>
+    <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></symbol>
+  </svg>
   <main>
-    <aside id="controls-panel" class="panel left-panel">
-      <div class="panel-header" data-toggle="controls-body">
-        <h2>Controls</h2>
-        <span class="collapse-icon">&#x25BC;</span>
-      </div>
-      <div id="controls-body" class="panel-body">
-        <div class="control-group">
-          <label for="reynolds-slider">Reynolds Number: <span id="reynolds-value">180</span></label>
-          <input type="range" id="reynolds-slider" min="20" max="800" value="180" step="10">
-          <div class="range-labels"><span>20 (laminar)</span><span>800 (turbulent)</span></div>
-        </div>
-
-        <div class="control-group">
-          <label>Obstacle Presets</label>
-          <div class="preset-grid">
-            <button class="preset-btn active" data-preset="cylinder" title="Classic von Karman demo">Cylinder</button>
-            <button class="preset-btn" data-preset="airfoil" title="Lift generation">Airfoil</button>
-            <button class="preset-btn" data-preset="bridge" title="Tacoma Narrows reference">Bridge Pylon</button>
-            <button class="preset-btn" data-preset="plate" title="Drag demonstration">Flat Plate</button>
+    <div id="studio">
+      <header>
+        <a class="home" href="https://www.ianhandy.com/#programming" aria-label="Ian Handy, programming"><img src="site/mark.svg" alt=""><span>Ian Handy</span></a>
+        <nav aria-label="Project">
+          <a href="#about">About</a>
+          <div data-fx="dropdown">
+            <button aria-controls="other-sites" aria-expanded="false" aria-label="Projects">Projects <svg aria-hidden="true"><use href="#chevron"/></svg></button>
+            <div id="other-sites">
+              <a href="https://nbody.ianhandy.com">Celestial Mechanics <svg aria-hidden="true"><use href="#external"/></svg></a>
+              <a href="https://ray.ianhandy.com">Ray Marching <svg aria-hidden="true"><use href="#external"/></svg></a>
+              <a href="https://www.ianhandy.com/#programming">All projects <svg aria-hidden="true"><use href="#external"/></svg></a>
+            </div>
           </div>
-        </div>
-
-        <div class="control-group">
-          <label>Visualization</label>
-          <div class="viz-grid">
-            <button class="viz-btn" data-viz="velocity">Velocity</button>
-            <button class="viz-btn active" data-viz="vorticity">Vorticity</button>
-            <button class="viz-btn" data-viz="streamlines">Streamlines</button>
+          <button id="toggle-panel" aria-expanded="false" aria-controls="panel"><svg aria-hidden="true"><use href="#sliders"/></svg> Controls</button>
+        </nav>
+      </header>
+      <div class="cover">
+        <h1>Wind Tunnel<span>.</span></h1>
+        <div id="stage"><canvas id="sim-canvas" aria-label="Airflow around a movable obstacle"></canvas></div>
+        <aside id="panel" aria-label="Wind Tunnel controls" hidden>
+          <div>
+            <label for="reynolds-slider">Reynolds number <output id="reynolds-value">180</output></label>
+            <input type="range" id="reynolds-slider" min="20" max="800" value="180" step="10">
           </div>
-        </div>
-
-        <div class="control-group">
-          <label>Interaction</label>
-          <div class="viz-grid">
-            <button class="draw-btn active" data-draw="move">Move</button>
-            <button class="draw-btn" data-draw="draw">Draw</button>
-            <button class="draw-btn" data-draw="erase">Erase</button>
+          <div class="choices" role="group" aria-label="Visualization">
+            <button class="viz-btn" data-viz="velocity" aria-pressed="false">Velocity</button>
+            <button class="viz-btn active" data-viz="vorticity" aria-pressed="true">Vorticity</button>
+            <button class="viz-btn" data-viz="streamlines" aria-pressed="false">Streamlines</button>
           </div>
+          <div class="choices" role="group" aria-label="Edit obstacle">
+            <button class="draw-btn active" data-draw="move" aria-pressed="true">Move</button>
+            <button class="draw-btn" data-draw="draw" aria-pressed="false">Draw</button>
+            <button class="draw-btn" data-draw="erase" aria-pressed="false">Erase</button>
+          </div>
+          <div>
+            <label for="speed-slider">Steps per frame <output id="speed-value">4</output></label>
+            <input type="range" id="speed-slider" min="1" max="40" value="4">
+          </div>
+          <div>
+            <label for="resolution-slider">Grid <output><span id="resolution-value">400</span> × <span id="resolution-height">200</span></output></label>
+            <input type="range" id="resolution-slider" min="200" max="800" value="400" step="50">
+          </div>
+          <div id="colorbar">
+            <canvas id="colorbar-canvas" width="256" height="12"></canvas>
+            <div><span id="colorbar-min"></span><span id="colorbar-label"></span><span id="colorbar-max"></span></div>
+          </div>
+        </aside>
+      </div>
+      <div class="bar">
+        <div class="steps">
+          <button class="circle" id="prev" title="Previous preset" aria-label="Previous preset"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+          <button class="circle" id="next" title="Next preset" aria-label="Next preset"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+          <div class="chooser"><select id="preset" aria-label="Preset">
+            <option value="cylinder">Cylinder</option>
+            <option value="airfoil">Airfoil</option>
+            <option value="bridge">Bridge pylon</option>
+            <option value="plate">Flat plate</option>
+          </select><svg aria-hidden="true"><use href="#chevron"/></svg></div>
         </div>
 
-        <div class="control-group">
-          <label for="speed-slider">Simulation Speed: <span id="speed-value">20</span> steps/frame</label>
-          <input type="range" id="speed-slider" min="1" max="40" value="20">
-        </div>
-
-        <div class="control-group">
-          <label for="resolution-slider">Grid: <span id="resolution-value">400</span> x <span id="resolution-height">200</span></label>
-          <input type="range" id="resolution-slider" min="200" max="800" value="400" step="50">
-        </div>
-
-        <div class="control-group buttons-row">
-          <button id="pause-btn" class="action-btn">Pause</button>
-          <button id="reset-btn" class="action-btn">Reset</button>
-          <button id="screenshot-btn" class="action-btn">Screenshot</button>
+        <div class="tools">
+          <button id="pause" class="circle" title="Pause" aria-label="Pause" data-fx="icon-swap toggle" aria-pressed="false">
+            <svg data-off aria-hidden="true"><use href="#pause-icon"/></svg>
+            <svg data-on aria-hidden="true"><use href="#play-icon"/></svg>
+          </button>
+          <button class="circle" id="reset" title="Reset preset" aria-label="Reset preset"><svg aria-hidden="true"><use href="#restart"/></svg></button>
+          <button class="circle" id="save" title="Save image" aria-label="Save image"><svg aria-hidden="true"><use href="#download"/></svg></button>
+          <button class="circle" id="expand" title="Full view" aria-label="Full view"><svg aria-hidden="true"><use href="#enlarge"/></svg></button>
         </div>
       </div>
-    </aside>
-
-    <section id="canvas-container">
-      <canvas id="sim-canvas"></canvas>
-      <div id="drag-tooltip">Drag to move obstacle</div>
-      <div id="colorbar">
-        <canvas id="colorbar-canvas" width="256" height="16"></canvas>
-        <div class="colorbar-labels">
-          <span id="colorbar-min">0</span>
-          <span id="colorbar-label">Vorticity</span>
-          <span id="colorbar-max">1</span>
-        </div>
-      </div>
+    </div>
+    <section class="note" id="about">
+      <h2>The wake</h2>
+      <p>Air splits around an obstacle and rejoins behind it. Change the shape or draw your own to see where the wake starts to curl.</p>
     </section>
-
-    <aside id="education-panel" class="panel right-panel">
-      <div class="panel-header" data-toggle="education-body">
-        <h2>What You're Seeing</h2>
-        <span class="collapse-icon">&#x25BC;</span>
+    <details class="reading">
+      <summary>How it works</summary>
+      <div>
+        <article><h3 id="regime-title">Flow</h3><p id="regime-text"></p><p id="obstacle-text"></p><p id="viz-text"></p></article>
+        <article><h3>Inside the grid</h3><p>Each point stores nine populations of particles. They mix, travel to neighboring points and bounce off solid edges. The flow wraps from the top of the grid to the bottom.</p><p>Reynolds number compares inertia with viscosity. A higher setting here reduces viscosity while the inlet speed stays fixed.</p></article>
+        <article><h3>Further reading</h3><p>Von Kármán (1911) on vortex streets. Qian, d’Humières and Lallemand (1992) on lattice BGK models. Succi (2001), The Lattice Boltzmann Equation.</p><a href="https://physics.weber.edu/schroeder/fluids/">Daniel Schroeder’s fluid simulation</a></article>
       </div>
-      <div id="education-body" class="panel-body">
-        <div id="edu-regime" class="edu-section">
-          <h3 id="regime-title">Vortex Street</h3>
-          <p id="regime-text">Loading...</p>
-        </div>
-
-        <div id="edu-obstacle" class="edu-section">
-          <h3>About This Obstacle</h3>
-          <p id="obstacle-text">Loading...</p>
-        </div>
-
-        <div id="edu-viz" class="edu-section">
-          <h3>Visualization Mode</h3>
-          <p id="viz-text">Loading...</p>
-        </div>
-
-        <div id="edu-physics" class="edu-section">
-          <h3>How It Works</h3>
-          <p>
-            The <strong>Reynolds number</strong> Re = UL/&nu; controls whether flow is smooth or chaotic. Low Re: viscosity dominates (laminar). High Re: inertia dominates (turbulent).
-          </p>
-          <p>
-            Under the hood, this uses the <strong>Lattice Boltzmann Method</strong> — instead of solving fluid equations directly, it simulates particles streaming and colliding on a grid. Each cell tracks 9 velocity directions. At every step: <strong>stream</strong> (shift to neighbors), <strong>collide</strong> (relax toward equilibrium), <strong>bounce-back</strong> (reflect off walls).
-          </p>
-        </div>
-
-        <div class="edu-section edu-references">
-          <h3>References</h3>
-          <ul>
-            <li>Von Kármán, "Über den Mechanismus des Widerstandes" (1911) — vortex street theory</li>
-            <li>Bhatnagar, Gross &amp; Krook (1954) — BGK collision operator</li>
-            <li>McNamara &amp; Zanetti (1988) — Lattice Boltzmann Method</li>
-            <li>Qian et al. (1992) — D2Q9 lattice model</li>
-            <li>Roshko, NACA Report 1191 (1954) — Strouhal number for vortex shedding</li>
-            <li>Kolmogorov (1941) — turbulent energy cascade</li>
-          </ul>
-          <p><strong>Further reading:</strong></p>
-          <ul>
-            <li>Succi, <em>The Lattice Boltzmann Equation</em> (Oxford, 2001)</li>
-            <li>Strogatz, <em>Nonlinear Dynamics and Chaos</em> (2015) Ch. 10</li>
-            <li>Schroeder, <a href="https://physics.weber.edu/schroeder/fluids/" target="_blank">physics.weber.edu/schroeder/fluids</a></li>
-          </ul>
-        </div>
-      </div>
-    </aside>
+    </details>
   </main>
-
   <footer>
-    <p>ianhandy.com</p>
+    <a data-fx="learn" href="https://www.ianhandy.com/">Ian Handy <svg aria-hidden="true"><use href="#external"/></svg></a>
+    <a data-fx="learn" href="https://github.com/ianhandy/lbm-wind-tunnel">Source on GitHub <svg aria-hidden="true"><use href="#external"/></svg></a>
   </footer>
-
-  <script src="app.js"></script>
 </body>
 </html>

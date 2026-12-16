@@ -21,8 +21,8 @@
   let reynolds = 180;
   let u0 = 0.1;            // inlet speed, lattice units (< ~0.15 for stability)
   let omega;                // 1/tau
-  let stepsPerFrame = 20;
-  let paused = false;
+  let stepsPerFrame = 4;
+  let paused = document.getElementById('pause').getAttribute('aria-pressed') === 'true';
   let vizMode = 'vorticity';
   let drawMode = 'move';
   let currentPreset = 'cylinder';
@@ -349,14 +349,10 @@
   }
 
   function curlRGB(t) {
-    t = Math.max(0, Math.min(1, t));
-    let r, g, b;
-    if (t < 0.5) {
-      const s=t*2; r=10+s*230|0; g=50+s*190|0; b=220+s*25|0;
-    } else {
-      const s=(t-.5)*2; r=240-s*20|0; g=240-s*192|0; b=245-s*207|0;
-    }
-    return [r, g, b];
+    const mid = [5,30,29];
+    const end = t < .5 ? [116,242,200] : [255,139,107];
+    const weight = Math.pow(Math.min(1,Math.abs(t*2-1)),.77);
+    return mid.map((c,i) => Math.round(c+(end[i]-c)*weight));
   }
 
   // LUTs in ABGR uint32 format
@@ -370,7 +366,7 @@
     const c = curlRGB(t);
     curlLUT[i] = 0xFF000000 | (c[2]<<16) | (c[1]<<8) | c[0];
   }
-  const OBS_ABGR = 0xFF20201E; // rgb(30,32,32) — matches --bg-panel
+  const OBS_ABGR = 0xFFE0F7F4; // pale obstacle on the dark flow field
 
   /* ── Render ────────────────────────────────────────────── */
   function render() {
@@ -445,7 +441,10 @@
   }
 
   /* ── Colorbar ──────────────────────────────────────────── */
+  let lastColorbar;
   function updateColorbar(mode) {
+    if(mode===lastColorbar) return;
+    lastColorbar=mode;
     const cb = document.getElementById('colorbar-canvas');
     const cc = cb.getContext('2d');
     const w=cb.width, h=cb.height, img=cc.createImageData(w,h), d=img.data;
@@ -456,41 +455,29 @@
     }
     cc.putImageData(img,0,0);
     const lbl=document.getElementById('colorbar-label'), mn=document.getElementById('colorbar-min'), mx=document.getElementById('colorbar-max');
-    if (mode==='vorticity') { lbl.textContent='Vorticity (curl)'; mn.textContent='CW'; mx.textContent='CCW'; }
+    if (mode==='vorticity') { lbl.textContent='Vorticity (curl)'; mn.textContent='CCW'; mx.textContent='CW'; }
     else if (mode==='velocity') { lbl.textContent='Velocity magnitude'; mn.textContent='0'; mx.textContent='max'; }
-    else { lbl.textContent='Streamlines \u2014 colored by speed'; mn.textContent='slow'; mx.textContent='fast'; }
+    else { lbl.textContent='Streamline speed'; mn.textContent='slow'; mx.textContent='fast'; }
   }
 
-  /* ── Educational content ───────────────────────────────── */
-  const regimeText = {
-    laminar: { title:'Laminar Flow', text:`At Re\u00a0=\u00a0<strong id="re-inline">{RE}</strong>, viscous forces dominate. The fluid wraps smoothly around the obstacle with no separation \u2014 a perfectly steady, symmetric flow. This is how honey flows around a spoon, or how blood moves through your smallest capillaries.<br><br>In this regime, the flow is entirely predictable. If you could reverse time, the fluid would trace the exact same path backward. There is no chaos here.` },
-    vortexStreet: { title:'Von K\u00e1rm\u00e1n Vortex Street', text:`Re\u00a0=\u00a0<strong id="re-inline">{RE}</strong> \u2014 you\u2019re watching one of fluid dynamics\u2019 most beautiful phenomena. The flow separates behind the obstacle and forms alternating vortices that peel off in a staggered pattern \u2014 a <strong>von K\u00e1rm\u00e1n vortex street</strong>, first described mathematically by Theodore von K\u00e1rm\u00e1n in 1911 (\u201c\u00dcber den Mechanismus des Widerstandes\u201d, G\u00f6ttinger Nachrichten).<br><br>This is what makes power lines hum on windy days. It\u2019s what caused the <strong>Tacoma Narrows Bridge</strong> to oscillate wildly and collapse on November 7, 1940 \u2014 the vortex shedding frequency matched the bridge\u2019s natural frequency, creating resonance.<br><br>The shedding frequency follows the <strong>Strouhal number</strong> St\u00a0\u2248\u00a00.2 (Roshko, 1954, NACA Report 1191), meaning the vortices peel off at a remarkably consistent rate.` },
-    turbulentWake: { title:'Turbulent Wake', text:`At Re\u00a0=\u00a0<strong id="re-inline">{RE}</strong>, the orderly vortex street is breaking apart. The wake behind the obstacle becomes increasingly chaotic \u2014 vortices merge, split, and interact unpredictably.<br><br>This transition from order to chaos is one of the <strong>deepest unsolved problems in physics</strong>. We can describe it statistically but can\u2019t predict it from first principles. Werner Heisenberg reportedly said: \u201cWhen I meet God, I am going to ask him two questions: Why relativity? And why turbulence? I really believe he will have an answer for the first.\u201d<br><br>Yet this \u201cmessy\u201d turbulence is everywhere \u2014 it mixes cream into your coffee, keeps airplanes aloft, and drives weather patterns across the planet.` },
-    turbulent: { title:'Fully Turbulent', text:`Re\u00a0=\u00a0<strong id="re-inline">{RE}</strong> \u2014 fully turbulent. The wake is chaotic across all scales. Small eddies cascade from large ones in what Kolmogorov described in 1941 (\u201cThe Local Structure of Turbulence\u201d, Dokl. Akad. Nauk SSSR) \u2014 the <strong>Kolmogorov cascade</strong>.<br><br>Understanding turbulence is one of the <strong>Clay Millennium Prize problems</strong> (claymath.org, 2000) \u2014 a million-dollar bounty for proving basic properties of the Navier-Stokes equations. After 200+ years of study, we still can\u2019t prove whether smooth solutions always exist. See Fefferman (2006), \u201cExistence and Smoothness of the Navier-Stokes Equation\u201d for the formal problem statement.<br><br>Every time you look at a waterfall, a campfire, or clouds forming, you\u2019re watching a phenomenon we can simulate but fundamentally cannot solve analytically.` }
-  };
-  const obsText = {
-    cylinder: `The <strong>cylinder</strong> is the classic demonstration shape for vortex shedding. Its perfect symmetry makes the instability especially vivid \u2014 the symmetric wake becomes unstable and spontaneously breaks into the alternating pattern. This is the geometry Theodore von K\u00e1rm\u00e1n studied when he discovered these vortex streets in 1911.`,
-    airfoil: `The <strong>airfoil</strong> is the shape of a wing. At low Reynolds numbers, flow stays attached and generates lift. At higher Re or steeper angles, the flow separates from the top surface \u2014 <strong>stall</strong>. The asymmetric shape means the vortex pattern is different from a cylinder: the wake tends to deflect, reflecting the lift force.`,
-    bridge: `The <strong>bridge pylon</strong> demonstrates why engineers must account for vortex-induced vibration. The Tacoma Narrows Bridge (1940) collapsed because its deck profile created strong periodic vortex shedding that matched the structure\u2019s resonant frequency.`,
-    plate: `The <strong>flat plate</strong> perpendicular to the flow is the highest-drag shape possible. Sharp edges force immediate flow separation, creating a wide turbulent wake. Drag coefficient ~2.0 \u2014 roughly 50\u00d7 that of a streamlined airfoil. This is why parachutes work.`
-  };
-  const vizText = {
-    velocity: `<strong>Velocity magnitude</strong> shows how fast the fluid moves at each point. Dark = slow (stagnation behind obstacle), bright = fast (acceleration around edges). Viridis-like colormap: purple \u2192 green \u2192 yellow.`,
-    vorticity: `<strong>Vorticity</strong> shows local rotation \u2014 the fluid\u2019s \u201ccurl.\u201d Blue = clockwise, red = counter-clockwise, white = none. Best mode for seeing vortex streets: each vortex core lights up as a distinct colored spot.`,
-    streamlines: `<strong>Streamlines</strong> show paths that fluid particles follow. Each dot is a tracer being carried by the flow. Color = local speed. This is what you\u2019d see injecting dye into a real wind tunnel.`
-  };
-
   function updateEdu() {
-    let reg;
-    if (reynolds < 40) reg='laminar';
-    else if (reynolds < 200) reg='vortexStreet';
-    else if (reynolds < 1000) reg='turbulentWake';
-    else reg='turbulent';
-    const c = regimeText[reg];
-    document.getElementById('regime-title').textContent = c.title;
-    document.getElementById('regime-text').innerHTML = c.text.replace('{RE}', reynolds);
-    document.getElementById('obstacle-text').innerHTML = obsText[currentPreset]||'';
-    document.getElementById('viz-text').innerHTML = vizText[vizMode]||'';
+    const slow = reynolds < 40;
+    const name = slow ? 'Viscous flow' : 'Vortex shedding';
+    document.getElementById('regime-title').textContent = name;
+    document.getElementById('regime-text').textContent = 'At Re = '+reynolds+', ' + (slow
+      ? 'viscosity damps small disturbances. Look for a short, steady wake.'
+      : 'look for swirls peeling away from opposite edges. The pattern depends on the obstacle and how much time the flow has had to develop.');
+    document.getElementById('obstacle-text').textContent = {
+      cylinder:'The cylinder has a curved surface. Watch the two sides of its wake alternate.',
+      airfoil:'The airfoil narrows to a thin trailing edge. Compare its wake with the flat plate.',
+      bridge:'The pylon has a broad base and narrow top. Compare the patterns at its two corners.',
+      plate:'The plate cuts across the flow. Its sharp edges separate the two streams.'
+    }[currentPreset];
+    document.getElementById('viz-text').textContent = {
+      vorticity:'Mint and coral show opposite directions of rotation. Dark regions have little local spin.',
+      velocity:'The velocity view shows speed, from slow purple regions to fast yellow ones.',
+      streamlines:'The trails follow moving particles. Their color changes with speed.'
+    }[vizMode];
   }
 
   /* ── Interaction ────────────────────────────────────────── */
@@ -562,13 +549,12 @@
         obsCenterX = c.x;
         obsCenterY = c.y;
         canvas.style.cursor = 'grabbing';
-        // Dismiss tooltip
-        const tip = document.getElementById('drag-tooltip');
-        if (tip) tip.style.display = 'none';
+
       }
     } else {
       drawing = true;
       paint(g.x, g.y);
+      if(paused) render();
     }
   });
 
@@ -582,6 +568,7 @@
         const dy = g.y - dragStartY;
         if (Math.abs(dx) >= 1 || Math.abs(dy) >= 1) {
           moveObstacle(Math.round(dx), Math.round(dy));
+          if(paused) render();
           dragStartX = g.x;
           dragStartY = g.y;
         }
@@ -591,12 +578,13 @@
       }
     } else if (drawing) {
       paint(g.x, g.y);
+      if(paused) render();
     }
   });
 
   canvas.addEventListener('pointerup', () => { drawing = false; draggingObstacle = false; canvas.style.cursor = drawMode === 'move' ? 'default' : 'crosshair'; });
   canvas.addEventListener('pointerleave', () => { drawing = false; draggingObstacle = false; });
-  canvas.addEventListener('touchstart', e=>e.preventDefault(), {passive:false});
+  canvas.addEventListener('pointercancel', () => { drawing = false; draggingObstacle = false; });
 
   /* ── UI ────────────────────────────────────────────────── */
   const reSlider=document.getElementById('reynolds-slider'), reVal=document.getElementById('reynolds-value');
@@ -608,33 +596,28 @@
   rsSlider.addEventListener('input',()=>{ rsVal.textContent=rsSlider.value; rsH.textContent=Math.floor(rsSlider.value/2); });
   rsSlider.addEventListener('change',()=>{ xdim=+rsSlider.value; ydim=Math.floor(xdim/2); fullReset(); });
 
-  document.querySelectorAll('.preset-btn').forEach(b=>b.addEventListener('click',()=>{
-    document.querySelectorAll('.preset-btn').forEach(x=>x.classList.remove('active'));
-    b.classList.add('active'); currentPreset=b.dataset.preset;
-    placePreset(currentPreset); initFlow(); if(vizMode==='streamlines')initParticles(); updateEdu();
-  }));
-  document.querySelectorAll('.viz-btn').forEach(b=>b.addEventListener('click',()=>{
-    document.querySelectorAll('.viz-btn').forEach(x=>x.classList.remove('active'));
-    b.classList.add('active'); vizMode=b.dataset.viz; if(vizMode==='streamlines')initParticles(); updateEdu();
-  }));
-  document.querySelectorAll('.draw-btn').forEach(b=>b.addEventListener('click',()=>{
-    document.querySelectorAll('.draw-btn').forEach(x=>x.classList.remove('active'));
-    b.classList.add('active'); drawMode=b.dataset.draw;
-    canvas.style.cursor = drawMode === 'move' ? 'default' : 'crosshair';
-  }));
-  document.getElementById('pause-btn').addEventListener('click',()=>{ paused=!paused; document.getElementById('pause-btn').textContent=paused?'Play':'Pause'; });
-  document.getElementById('reset-btn').addEventListener('click',()=>{ placePreset(currentPreset); initFlow(); if(vizMode==='streamlines')initParticles(); });
-  document.getElementById('screenshot-btn').addEventListener('click',()=>{ const a=document.createElement('a'); a.download=`wind-tunnel-Re${reynolds}-${vizMode}.png`; a.href=canvas.toDataURL('image/png'); a.click(); });
-  document.querySelectorAll('.panel-header').forEach(h=>h.addEventListener('click',()=>{
-    const id=h.dataset.toggle; if(!id)return;
-    const body = document.getElementById(id);
-    body.classList.toggle('collapsed');
-    body.classList.remove('mobile-collapse');
-    h.classList.toggle('collapsed');
-    h.classList.remove('mobile-collapse');
-  }));
-  function handleMobile() { if(window.innerWidth<=900) document.querySelectorAll('.panel-body').forEach(b=>{ b.classList.add('mobile-collapse','collapsed'); b.previousElementSibling?.classList.add('mobile-collapse','collapsed'); }); }
-  window.addEventListener('resize', handleMobile);
+  const picker = document.getElementById('preset');
+  picker.onchange=()=>{currentPreset=picker.value;fullReset();};
+  for(const kind of ['viz','draw']) {
+    const buttons=document.querySelectorAll('.'+kind+'-btn');
+    buttons.forEach(button=>button.onclick=()=>{
+      buttons.forEach(other=>{
+        other.classList.toggle('active',other===button);
+        other.setAttribute('aria-pressed',String(other===button));
+      });
+      if(kind==='draw') {
+        drawMode=button.dataset.draw;
+        canvas.style.cursor=drawMode==='move'?'grab':'crosshair';
+      } else {
+        vizMode=button.dataset.viz;
+        if(vizMode==='streamlines') initParticles();
+        updateEdu();
+        render();
+      }
+    });
+  }
+  document.getElementById('pause').addEventListener('click',()=>{paused=!paused;});
+  document.getElementById('reset').onclick=fullReset;
 
   /* ── Full Reset ────────────────────────────────────────── */
   function fullReset() {
@@ -646,6 +629,7 @@
     placePreset(currentPreset); initFlow();
     if (vizMode === 'streamlines') initParticles();
     updateEdu();
+    render();
   }
 
   /* ── Main loop ─────────────────────────────────────────── */
@@ -658,28 +642,30 @@
   }
 
   fullReset();
-  handleMobile();
 
-  // Warmup: run ~3000 steps so vortex street is already visible on load
-  // Do it in chunks to avoid blocking the UI for too long
-  let warmupRemaining = 20000;
-  function warmupLoop() {
-    if (warmupRemaining > 0) {
-      const chunk = Math.min(500, warmupRemaining);
-      for (let i = 0; i < chunk; i++) simulate();
-      warmupRemaining -= chunk;
+  // The starting field comes from 20,000 steps of the default cylinder preset.
+  // Keep local edits if the request resolves after someone has used the controls.
+  let untouched=true;
+  for (const event of ['input','change','pointerdown','click']) {
+    document.getElementById('studio').addEventListener(event,e=>{
+      if(e.target.closest('#sim-canvas,#panel,#pause,#reset,#preset,#prev,#next')) untouched=false;
+    });
+  }
+  async function warmStart() {
+    const fields=[n0,nE,nW,nN,nS,nNE,nNW,nSE,nSW];
+    try {
+      const response=await fetch('cylinder.bin');
+      if(!response.ok) return;
+      const buffer=await response.arrayBuffer();
+      if(!untouched || buffer.byteLength!==fields.length*n0.byteLength) return;
+      fields.forEach((field,i)=>field.set(new Float32Array(buffer,i*field.byteLength,field.length)));
+      stepCount=20000;
+      simulate();
       render();
-      requestAnimationFrame(warmupLoop);
-    } else {
-      loop();
+    } catch {
+      // The live solver already runs from its normal initial condition.
     }
   }
-  warmupLoop();
-
-  // Auto-dismiss drag tooltip after 4 seconds
-  setTimeout(() => {
-    const tip = document.getElementById('drag-tooltip');
-    if (tip) { tip.style.opacity = '0'; setTimeout(() => tip.style.display = 'none', 500); }
-  }, 4000);
-
+  warmStart();
+  loop();
 })();
